@@ -2,30 +2,33 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.MichielDeRuiter/sandboxapi-mcp",
   "title": "SandboxAPI",
-  "description": "Execute code in 8 languages (Python, JS, TS, Go, Java, C++, C, Bash) in gVisor sandboxes.",
+  "description": "Execute code in 12 languages in isolated gVisor sandboxes via RapidAPI.",
+  "websiteUrl": "https://sandboxapi.dev/mcp/",
   "repository": {
     "url": "https://github.com/sandboxapi/sandboxapi-mcp",
     "source": "github"
   },
-  "version": "1.0.0",
+  "version": "4.2.0",
   "remotes": [
     {
       "type": "streamable-http",
-      "url": "https://mcp.sandboxapi.dev/mcp"
-    }
-  ],
-  "tools": [
-    {
-      "name": "execute_code",
-      "description": "Execute code in a sandboxed container. Supports Python, JavaScript, TypeScript, Bash, Java, C++, C, and Go."
-    },
-    {
-      "name": "execute_batch",
-      "description": "Execute multiple code snippets in sandboxed containers. Each execution runs independently."
-    },
-    {
-      "name": "list_languages",
-      "description": "List all supported programming languages with their versions and examples."
+      "url": "https://mcp.sandboxapi.dev/mcp",
+      "headers": [
+        {
+          "name": "Authorization",
+          "description": "RapidAPI subscription key formatted as 'Bearer <YOUR_RAPIDAPI_KEY>'",
+          "isRequired": true,
+          "isSecret": true,
+          "value": "Bearer {rapidapi_key}",
+          "variables": {
+            "rapidapi_key": {
+              "description": "Your SandboxAPI RapidAPI subscription key",
+              "isRequired": true,
+              "isSecret": true
+            }
+          }
+        }
+      ]
     }
   ]
 }

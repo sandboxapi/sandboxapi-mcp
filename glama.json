@@ -2,7 +2,7 @@
   "$schema": "https://glama.ai/mcp/schemas/server.json",
   "name": "sandboxapi-mcp",
   "display_name": "SandboxAPI",
-  "description": "Execute code in 8 programming languages via gVisor-sandboxed Docker containers. Supports Python, JavaScript, TypeScript, Go, Java, C++, C, and Bash.",
+  "description": "Execute code in 12 programming languages via gVisor-sandboxed Docker containers. Supports Python, JavaScript, TypeScript, Go, Java, C++, C, Bash, PHP, Ruby, C#, and Rust.",
   "repository": "https://github.com/sandboxapi/sandboxapi-mcp",
   "maintainers": [
     "MichielDeRuiter"
