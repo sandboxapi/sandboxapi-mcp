@@ -2,13 +2,13 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.MichielDeRuiter/sandboxapi-mcp",
   "title": "SandboxAPI",
-  "description": "Execute code in 12 languages in isolated gVisor sandboxes via RapidAPI.",
+  "description": "Execute code in 12 languages in isolated gVisor sandboxes via RapidAPI or Direct API keys.",
   "websiteUrl": "https://sandboxapi.dev/mcp/",
   "repository": {
     "url": "https://github.com/sandboxapi/sandboxapi-mcp",
     "source": "github"
   },
-  "version": "4.2.0",
+  "version": "4.3.0",
   "remotes": [
     {
       "type": "streamable-http",
@@ -16,13 +16,13 @@
       "headers": [
         {
           "name": "Authorization",
-          "description": "RapidAPI subscription key formatted as 'Bearer <YOUR_RAPIDAPI_KEY>'",
+          "description": "RapidAPI or Direct SandboxAPI (sbx_...) key formatted as 'Bearer <YOUR_API_KEY>'",
           "isRequired": true,
           "isSecret": true,
-          "value": "Bearer {rapidapi_key}",
+          "value": "Bearer {api_key}",
           "variables": {
-            "rapidapi_key": {
-              "description": "Your SandboxAPI RapidAPI subscription key",
+            "api_key": {
+              "description": "Your SandboxAPI RapidAPI subscription key or Direct API key (sbx_...)",
               "isRequired": true,
               "isSecret": true
             }

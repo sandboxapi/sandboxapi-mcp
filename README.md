@@ -4,9 +4,9 @@
 [![Languages](https://img.shields.io/badge/languages-12-green)](https://sandboxapi.dev)
 [![License](https://img.shields.io/badge/license-MIT-orange)](LICENSE)
 
-Hosted Streamable HTTP Model Context Protocol (MCP) adapter for **SandboxAPI V4.2.0**. Connect MCP-compatible AI agents to isolated code execution in 12 programming languages backed by gVisor-sandboxed Docker containers. All code execution is performed by the SandboxAPI V4 REST API through the RapidAPI gateway.
+Hosted Streamable HTTP Model Context Protocol (MCP) adapter for **SandboxAPI V4.3.0**. Connect MCP-compatible AI agents to isolated code execution in 12 programming languages backed by gVisor-sandboxed Docker containers. All code execution is performed by the SandboxAPI V4 REST API through either the RapidAPI gateway or Direct SandboxAPI accounts.
 
-> **Hosted remote only:** SandboxAPI does not publish a standalone public Docker image or local package for this adapter. Connect directly to `https://mcp.sandboxapi.dev/mcp` using your RapidAPI subscription key. (The pre-V4 prototype is preserved on branch `archive/v1.0.0-pre-v4` / tag `v1.0.0-pre-v4`.)
+> **Hosted remote only:** SandboxAPI does not publish a standalone public Docker image or local package for this adapter. Connect directly to `https://mcp.sandboxapi.dev/mcp` using your RapidAPI subscription key or Direct SandboxAPI key (`sbx_...`), or use the remote-only stdio bridge `sbx mcp`. (The pre-V4 prototype is preserved on branch `archive/v1.0.0-pre-v4` / tag `v1.0.0-pre-v4`.)
 
 ## Availability and billing
 
@@ -16,7 +16,9 @@ The hosted Streamable HTTP endpoint is:
 https://mcp.sandboxapi.dev/mcp
 ```
 
-It accepts your RapidAPI key as an HTTP Bearer token (`Authorization: Bearer <your RapidAPI key>`). The key remains request-scoped and is forwarded only to the pinned SandboxAPI RapidAPI origin (`https://sandboxapi.p.rapidapi.com:443`). Each MCP tool invocation maps to exactly one RapidAPI endpoint call, so it uses one RapidAPI request:
+It accepts either your RapidAPI key or a Direct SandboxAPI key (`sbx_...`) as an HTTP Bearer token (`Authorization: Bearer <your API key>`). Each key remains request-scoped and is forwarded only to its pinned upstream origin (`https://sandboxapi.p.rapidapi.com:443` for RapidAPI keys; `https://api.sandboxapi.dev:443` for Direct `sbx_...` keys) with zero cross-channel forwarding.
+
+For **RapidAPI keys**, `tools/list` advertises four stateless tools; each invocation maps to exactly one RapidAPI endpoint call, so it uses one RapidAPI request:
 
 | MCP tool | RapidAPI endpoint |
 |---|---|
@@ -25,18 +27,27 @@ It accepts your RapidAPI key as an HTTP Bearer token (`Authorization: Bearer <yo
 | `list_languages` | `GET /v1/languages` |
 | `get_capabilities` | `GET /v1/languages`, with adapter metadata derived locally |
 
-RapidAPI validates your subscription and applies the normal tier limits. The adapter never falls back to local execution in release mode.
+For **Direct SandboxAPI keys (`sbx_...`)**, `tools/list` additionally exposes four Direct-only stateful session tools, and `get_capabilities` calls `GET /v1/me` (unmetered) to return caller-specific tier, limits, quota, and per-tool billing rules:
 
-Authentication requires an MCP client that can attach a custom `Authorization` header. Claude Code, Codex, Cursor, VS Code, and Google Antigravity support this directly. Claude Desktop's remote connector UI can also send request headers for organizations with access to Anthropic's limited beta. SandboxAPI does not yet expose OAuth onboarding. Never put a RapidAPI key in the endpoint URL.
+| Direct MCP tool | Direct REST endpoint | Direct billing |
+|---|---|---|
+| `session_start` | `POST /v1/sessions` (optional fixed `network_enabled` / `allowed_domains`) | Unmetered (bounded by concurrency and hourly rate limits) |
+| `session_execute` | `POST /v1/sessions/{id}/execute` (default 32 KiB output cap, configurable via `max_output_bytes`) | 1 run |
+| `session_inspect` | `GET /v1/sessions/{id}` or `GET /v1/sessions/{id}/files` | Unmetered |
+| `session_close` | `DELETE /v1/sessions/{id}` | Unmetered |
+
+All tools emit MCP `structuredContent` alongside JSON fallback text, carry static MCP annotations (`readOnlyHint`, `destructiveHint`, `openWorldHint`), and preserve `Retry-After` guidance on `429`/`503` responses. The adapter never falls back to local execution in release mode.
+
+Authentication requires an MCP client that can attach a custom `Authorization` header. Claude Code, Codex, Cursor, VS Code, and Google Antigravity support this directly. Claude Desktop's remote connector UI can also send request headers for organizations with access to Anthropic's limited beta. SandboxAPI does not yet expose OAuth onboarding. Never put an API key in the endpoint URL.
 
 ## Current scope
 
 - Twelve runtimes: Python, JavaScript, TypeScript, Bash, Java, C++, C, Go, PHP, Ruby, C#, and Rust
-- Four stateless tools (`execute_code`, `execute_batch`, `list_languages`, `get_capabilities`)
-- Streamable HTTP transport (`POST /mcp` stateless JSON-RPC only)
+- Four stateless tools for RapidAPI keys; eight tools (adding `session_start`, `session_execute`, `session_inspect`, `session_close`) for Direct `sbx_...` keys
+- Streamable HTTP transport (`POST /mcp` stateless JSON-RPC only) and remote-only stdio bridge (`sbx mcp`)
 - gVisor (`runsc`) isolation and normal REST resource controls
-- Execution network off: the MCP schemas do not expose the REST `network` opt-in
-- Sessions, package install, streaming, and async remain REST-only
+- Stateless MCP tools (`execute_code`, `execute_batch`) keep execution network off; Direct `session_start` optionally accepts fixed `network_enabled` / `allowed_domains` on eligible paid plans
+- Package install, binary file upload/download, streaming, and async remain REST-only (RapidAPI sessions also remain REST-only)
 
 ## Tools
 
@@ -50,6 +61,7 @@ Execute one source snippet in a fresh sandbox.
 | `code` | string | Yes | Source code, up to 1 MB |
 | `timeout` | integer | No | Requested seconds; hosted adapter ceiling 150, with BASIC limited to 30 and PRO to 60 |
 | `stdin` | string | No | Standard input, up to 1 MB |
+| `max_output_bytes` | integer | No | Optional stdout/stderr byte cap per stream (1 to 262,144) |
 
 The complete encoded JSON-RPC HTTP request has one shared 2 MiB envelope. `code` and `stdin` each have a 1 MiB field ceiling, but JSON escaping and protocol overhead mean they cannot both reach that ceiling in one request. Hosted `execute_code` returns at most 256 KiB for each of `stdout` and `stderr`. The `truncated` flag reports clipped output. The corresponding direct REST single-execution limit is 1 MiB per stream.
 
@@ -237,7 +249,7 @@ Use the checked setup recipe and importable MCP Inspector template at [sandboxap
 
 ## Plan enforcement
 
-These are the V4.2.0 RapidAPI entitlements enforced after the MCP adapter calls RapidAPI:
+These are the V4.3.0 RapidAPI entitlements enforced after the MCP adapter calls RapidAPI:
 
 | Plan | Price | Requests / RapidAPI subscription period | Hosted MCP timeout | Accepted batch items |
 |---|---:|---:|---:|---:|
@@ -257,7 +269,7 @@ The table does not imply that MCP exposes every REST feature. Stateful sessions 
 Hosted release mode:
 
 - binds only to an explicit loopback address behind Caddy TLS ingress;
-- forwards only to `https://sandboxapi.p.rapidapi.com:443`;
+- forwards only to pinned HTTPS origins (`https://sandboxapi.p.rapidapi.com:443` for RapidAPI keys; `https://api.sandboxapi.dev:443` for Direct `sbx_...` keys) with zero cross-channel forwarding;
 - disables redirects, environment proxies, and dials to any other host;
 - bounds request and response sizes and applies cancellation/time limits;
 - accepts stateless JSON-RPC over `POST /mcp` only: other methods return 405 before authentication or capacity accounting, and the standalone GET SSE stream is disabled so idle connections cannot pin capacity;
