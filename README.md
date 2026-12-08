@@ -4,7 +4,7 @@
 [![Languages](https://img.shields.io/badge/languages-12-green)](https://sandboxapi.dev)
 [![License](https://img.shields.io/badge/license-MIT-orange)](LICENSE)
 
-Hosted Streamable HTTP Model Context Protocol (MCP) adapter for **SandboxAPI V4.3.0**. Connect MCP-compatible AI agents to isolated code execution in 12 programming languages backed by gVisor-sandboxed Docker containers. All code execution is performed by the SandboxAPI V4 REST API through either the RapidAPI gateway or Direct SandboxAPI accounts.
+Hosted Streamable HTTP Model Context Protocol (MCP) adapter for **SandboxAPI V4.4.0**. Connect MCP-compatible AI agents to isolated code execution in 12 programming languages backed by gVisor-sandboxed Docker containers with 12-language `sbx-runner` warm pools. All code execution is performed by the SandboxAPI V4 REST API through either the RapidAPI gateway or Direct SandboxAPI accounts.
 
 > **Hosted remote only:** SandboxAPI does not publish a standalone public Docker image or local package for this adapter. Connect directly to `https://mcp.sandboxapi.dev/mcp` using your RapidAPI subscription key or Direct SandboxAPI key (`sbx_...`), or use the remote-only stdio bridge `sbx mcp`. (The pre-V4 prototype is preserved on branch `archive/v1.0.0-pre-v4` / tag `v1.0.0-pre-v4`.)
 
@@ -22,7 +22,7 @@ For **RapidAPI keys**, `tools/list` advertises four stateless tools; each invoca
 
 | MCP tool | RapidAPI endpoint |
 |---|---|
-| `execute_code` | `POST /v1/execute` |
+| `execute_code` | `POST /v1/execute` (or `POST /v1/execute/stream` when `_meta.progressToken` is sent) |
 | `execute_batch` | `POST /v1/execute/batch` |
 | `list_languages` | `GET /v1/languages` |
 | `get_capabilities` | `GET /v1/languages`, with adapter metadata derived locally |
@@ -42,12 +42,12 @@ Authentication requires an MCP client that can attach a custom `Authorization` h
 
 ## Current scope
 
-- Twelve runtimes: Python, JavaScript, TypeScript, Bash, Java, C++, C, Go, PHP, Ruby, C#, and Rust
+- Twelve runtimes backed by single-use `sbx-runner` warm pools: Python, JavaScript, TypeScript, Bash, Java, C++, C, Go, PHP, Ruby, C#, and Rust
 - Four stateless tools for RapidAPI keys; eight tools (adding `session_start`, `session_execute`, `session_inspect`, `session_close`) for Direct `sbx_...` keys
-- Streamable HTTP transport (`POST /mcp` stateless JSON-RPC only) and remote-only stdio bridge (`sbx mcp`)
+- Streamable HTTP transport (`POST /mcp` stateless JSON-RPC, upgrading to per-request SSE `notifications/progress` when `execute_code` callers supply `_meta.progressToken`) and remote-only stdio bridge (`sbx mcp`)
 - gVisor (`runsc`) isolation and normal REST resource controls
 - Stateless MCP tools (`execute_code`, `execute_batch`) keep execution network off; Direct `session_start` optionally accepts fixed `network_enabled` / `allowed_domains` on eligible paid plans
-- Package install, binary file upload/download, streaming, and async remain REST-only (RapidAPI sessions also remain REST-only)
+- Package install, binary file upload/download, opt-in persistent Python kernels (`interpreter_mode: "persistent"`), raw SSE streaming, and async remain REST-only (RapidAPI sessions also remain REST-only)
 
 ## Tools
 
@@ -249,7 +249,7 @@ Use the checked setup recipe and importable MCP Inspector template at [sandboxap
 
 ## Plan enforcement
 
-These are the V4.3.0 RapidAPI entitlements enforced after the MCP adapter calls RapidAPI:
+These are the V4.4.0 RapidAPI entitlements enforced after the MCP adapter calls RapidAPI:
 
 | Plan | Price | Requests / RapidAPI subscription period | Hosted MCP timeout | Accepted batch items |
 |---|---:|---:|---:|---:|
